@@ -407,8 +407,8 @@
       </section>
     </main>
 
-    <!-- html2canvas is needed for image export functionality -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Local html2canvas for stable export when opened as a file -->
+    <script src="../vendor/html2canvas.min.js"></script>
     <script>
       const titleInput = document.querySelector("#mobileTitle");
       const dateInput = document.querySelector("#mobileDate");
@@ -450,19 +450,51 @@
         const btn = document.querySelector("#exportImageButton");
         const status = document.querySelector("#exportStatus");
         const card = document.querySelector(".reading-card");
-        
+
+        if (typeof window.html2canvas !== "function") {
+          status.textContent = "ERROR: CAPTURE_MODULE_MISSING";
+          return;
+        }
+
         btn.disabled = true;
         status.textContent = "GENERATING_DATA...";
 
         try {
-          const canvas = await html2canvas(card, {
+          const cardRect = card.getBoundingClientRect();
+          const styles = getComputedStyle(document.body);
+          const wrapper = document.createElement("div");
+
+          wrapper.style.position = "fixed";
+          wrapper.style.left = "-99999px";
+          wrapper.style.top = "0";
+          wrapper.style.width = `${Math.ceil(cardRect.width) + 56}px`;
+          wrapper.style.padding = "24px 28px 32px";
+          wrapper.style.background = styles.getPropertyValue("--body-bg").trim() || "#0d0221";
+          wrapper.style.backgroundImage =
+            "linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03))";
+          wrapper.style.backgroundSize = "100% 3px, 3px 100%";
+          wrapper.style.boxSizing = "border-box";
+          wrapper.style.overflow = "hidden";
+
+          const clone = card.cloneNode(true);
+          clone.style.margin = "0";
+          clone.style.minHeight = "0";
+          clone.style.height = "auto";
+
+          wrapper.appendChild(clone);
+          document.body.appendChild(wrapper);
+
+          const canvas = await window.html2canvas(wrapper, {
             scale: 2,
-            backgroundColor: "#0d0221",
+            backgroundColor: null,
+            useCORS: true,
             logging: false
           });
-          
+
+          document.body.removeChild(wrapper);
+
           const link = document.createElement("a");
-          link.download = `ARCADE_LOG_${Date.now()}.png`;
+          link.download = `${(titleInput.value || "ARCADE_LOG").trim() || "ARCADE_LOG"}_${Date.now()}.png`;
           link.href = canvas.toDataURL("image/png");
           link.click();
           status.textContent = "EXPORT_SUCCESSFUL!";
